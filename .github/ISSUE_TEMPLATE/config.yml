@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Something about SonderWeb itself
+    url: https://github.com/Verisonder/SonderWeb/issues
+    about: Bugs and ideas go there. This page is only for themes, and those are shared from the app.

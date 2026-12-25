@@ -1,0 +1,46 @@
+name: Themes
+
+on:
+  issues:
+    types: [opened, reopened]
+  issue_comment:
+    types: [created]
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+# One at a time. A round reads everything new, so one waiting stands for all the others.
+concurrency:
+  group: themes
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # (Only what the tools know: other comments don't start anything.)
+    if: github.event_name != 'issue_comment' || startsWith(github.event.comment.body, '/') || startsWith(github.event.comment.body, 'part ')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: The list so far
+        run: |
+          if git ls-remote --exit-code origin refs/heads/data > /dev/null; then
+            git fetch -q --depth 1 origin data
+            git worktree add -q --detach data FETCH_HEAD
+          else
+            git worktree add -q --detach data HEAD
+            git -C data checkout -q --orphan start
+            git -C data rm -rfq .
+          fi
+          git config --global user.name "Verisonder"
+          git config --global user.email "Verisonder@users.noreply.github.com"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/run.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
