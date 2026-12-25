@@ -25,6 +25,7 @@ function hub() {
     say: (uid, n, text) => { comments.push({ id: ++id, user: { id: uid, login: 'user' + uid }, body: text, issue_url: '/issues/' + n }); },
     issues: async () => issues, comments: async () => comments,
     commentsOf: async (n) => comments.filter((c) => c.issue_url === '/issues/' + n), issue: async (n) => issues[n - 1],
+    user: async (id) => ({ id, created_at: at(id >= 90 ? 1 : 400) }), named: async (n) => ({ id: +n.replace('user', ''), login: n }),
   };
 }
 const go = (gh, s, now = NOW) => round(gh, s, OWNER, bad, now);
@@ -184,4 +185,45 @@ test('other issues are left out', async () => {
   await go(gh, s);
   assert.equal(list(s).themes.length, 0);
   assert.ok(list(s).refused[1]);
+});
+
+test('nothing anyone sends stops it', async () => {
+  const gh = hub(), s = empty();
+  const t0 = Date.now();
+  gh.send(5, '```json' + '\n'.repeat(65_000)); gh.send(5, '```json\n'.repeat(8_000)); gh.send(5, '```json\n' + '['.repeat(60_000) + '\n```');
+  gh.send(5, body({ ...look(), start: { art: 'PICTURE', picture: 'a'.repeat(40) + '.jpg' } }));
+  gh.say(5, 4, 'part 1/1' + ' '.repeat(65_000) + '!'); gh.say(5, 4, 'part 1/1\n' + 'A'.repeat(60_000));
+  gh.say(6, 4, '/rate' + ' '.repeat(65_000) + '!');
+  const good = gh.send(6, look());
+  (await gh.comments()).push({ id: 900, user: null, body: '/rate 1', issue_url: '/issues/' + good });
+  (await gh.issues()).push({ number: 99, user: null, body: 'x', created_at: at(0), state: 'open' });
+  await go(gh, s);
+  assert.deepEqual(list(s).themes.map((t) => t.n), [good]);
+  assert.equal(Object.keys(list(s).refused).length, 4);
+  assert.ok(Date.now() - t0 < 2000);
+});
+
+test('new accounts don\'t vote or report, and voters can be banned by name', async () => {
+  const gh = hub(), s = empty();
+  const n = gh.send(5, look());
+  for (const u of [90, 91, 92]) { gh.say(u, n, '/rate 1'); gh.say(u, n, '/report'); }
+  gh.say(7, n, '/rate 2');
+  await go(gh, s);
+  assert.deepEqual([list(s).themes[0].votes, list(s).themes[0].hidden], [1, undefined]);
+  gh.say(6, n, '/ban user7');
+  gh.say(OWNER, n, '/ban user7');
+  await go(gh, s);
+  assert.equal(list(s).themes.length, 1);
+  assert.equal(list(s).themes[0].votes, 0);
+});
+
+test('one person can\'t keep many pictures waiting, and the list stays small', async () => {
+  const gh = hub(), s = empty();
+  for (let i = 0; i < 9; i++) gh.send(5, look({ start: { art: 'PICTURE', picture: String(i).repeat(40) + '.jpg' } }));
+  await go(gh, s);
+  assert.equal(s.waiting.length, 3);
+  const many = hub(), s2 = empty();
+  for (let i = 0; i < 900; i++) many.send(1000 + i, look({ surface: { corner: i } }));
+  await go(many, s2);
+  assert.equal(list(s2).themes.length, 200);
 });

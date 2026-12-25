@@ -9,6 +9,7 @@ In SonderWeb: **Settings › Appearance › Make your own**, make a theme, and t
 - Up to 3 themes a week per person.
 - Your GitHub name shows on it.
 - A picture you used goes with it. A font file doesn't.
+- Ratings and reports count from GitHub accounts at least a week old.
 - Pictures, names and descriptions have to be fine for everyone to see. No links.
 
 To take yours down, open it in the app and tap **Remove**.

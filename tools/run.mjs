@@ -1,11 +1,12 @@
 // Run by .github/workflows/themes.yml. The list lives on the "data" branch, always as one single
-// commit, and pictures are files of the "pictures" release: what's taken down is really gone.
+// commit, and pictures are files of the "pictures" release: neither leaves a history behind.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { badWords, empty, list, round } from './sync.mjs';
 
 const { GITHUB_TOKEN: token, GITHUB_REPOSITORY: repo } = process.env;
-const API = `${process.env.GITHUB_API_URL || 'https://api.github.com'}/repos/${repo}`;
+const HUB = process.env.GITHUB_API_URL || 'https://api.github.com';
+const API = `${HUB}/repos/${repo}`;
 
 async function call(url, { method = 'GET', body, type = 'application/json', ok = [] } = {}) {
   for (let turn = 0; ; turn++) {
@@ -20,7 +21,7 @@ async function call(url, { method = 'GET', body, type = 'application/json', ok =
       await new Promise((f) => setTimeout(f, 1000 * Math.min(60, +(r.headers.get('retry-after') || 2 ** turn * 2))));
       continue;
     }
-    throw new Error(`${method} ${url.replace(API, '')}: ${r.status}`);
+    throw Object.assign(new Error(`${method} ${url.replace(API, '')}: ${r.status}`), { network: true });
   }
 }
 
@@ -39,6 +40,8 @@ const gh = {
   comments: (since) => all(`/issues/comments?sort=updated&direction=asc${after(since)}`),
   commentsOf: (n) => all(`/issues/${n}/comments`),
   issue: (n) => call(`/issues/${n}`, { ok: [404, 410] }),
+  user: (id) => call(`${HUB}/user/${+id}`, { ok: [404] }),
+  named: (name) => call(`${HUB}/users/${encodeURIComponent(name)}`, { ok: [404] }),
 };
 
 const git = (...a) => execFileSync('git', ['-C', 'data', ...a], { stdio: ['ignore', 'pipe', 'inherit'] }).toString().trim();
@@ -74,7 +77,8 @@ if (todo.lost?.length) {
   for (const f of files.filter((f) => todo.lost.includes(f.name))) await tidy('delete a picture', () => call(`/releases/assets/${f.id}`, { method: 'DELETE', ok: [404] }));
 }
 for (const a of todo.answer) {
-  if (a.wipe) await tidy('empty an issue', () => call(`/issues/${a.issue}`, { method: 'PATCH', body: { title: 'Taken down', body: '' } }));
+  if (a.parts) await tidy('delete the pieces', async () => { for (const c of await gh.commentsOf(a.issue)) if (c.body?.startsWith('part ')) await call(`/issues/comments/${c.id}`, { method: 'DELETE', ok: [404] }); });
+  if (a.wipe) await tidy('empty an issue', () => call(`/issues/${a.issue}`, { method: 'PATCH', body: { title: 'Theme', body: '' } }));
   await tidy('answer', () => call(`/issues/${a.issue}/comments`, { method: 'POST', body: { body: a.text } }));
   if (a.close) await tidy('close', () => call(`/issues/${a.issue}`, { method: 'PATCH', body: { state: 'closed' } }));
 }

@@ -2,7 +2,9 @@
 // the lines of drawn shapes. Anything else is refused, whatever it's called.
 import { createHash } from 'node:crypto';
 
-export const MAX_THEME = 40_000;
+export const MAX_THEME = 24_000;
+/** In dots: more than any phone's screen has. */
+const MAX_DOTS = 8_000_000;
 export const MAX_PICTURE = 260_000;
 
 const KEY = /^[a-z][a-z_]{0,24}$/;
@@ -108,7 +110,7 @@ export function pictureProblem(b, name) {
     if (m === 0xff) { i++; continue; }
     if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) {
       const h = b.readUInt16BE(i + 5), w = b.readUInt16BE(i + 7);
-      return w > 0 && h > 0 && w <= 4096 && h <= 4096 ? null : 'The picture is too big';
+      return w > 0 && h > 0 && w <= 4096 && h <= 4096 && w * h <= MAX_DOTS ? null : 'The picture is too big';
     }
     // Where a photo was taken and on what isn't anyone's business: the app sends none of it.
     if (m === 0xe1) return 'The picture has hidden details in it';
